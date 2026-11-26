@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' blob:; object-src 'none'; base-uri 'none'">
+<meta name="description" content="Sube un video, edítalo y prepáralo para convertirlo en un sticker con sonido de WhatsApp.">
+<title>StickerSonoro · Stickers con audio</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<script src="js/theme-init.js"></script>
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="./"><img src="favicon.svg" alt="" width="30" height="30"><span>StickerSonoro</span></a>
+  <button id="theme" class="btn ghost" type="button" aria-label="Cambiar entre modo claro y oscuro">Tema</button>
+</header>
+
+<main>
+  <noscript><p class="notice error">Activa JavaScript para usar la aplicación.</p></noscript>
+
+  <section id="view-home" class="view">
+    <div class="hero">
+      <h1>CREA STICKERS CON AUDIO PARA WHATSAPP</h1>
+      <p class="lead">Sube un video, edítalo y conviértelo en un sticker listo para compartir.</p>
+      <button id="start" class="btn primary big" type="button">Crear sticker</button>
+    </div>
+    <div id="dropzone" class="dropzone">
+      <div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <button id="upload" class="btn primary" type="button">Subir video</button>
+      <p class="muted"><span class="only-fine">o arrástralo y suéltalo aquí · </span>MP4, MOV o WebM · máx. 250 MB y 10 min</p>
+    </div>
+    <div class="notice">
+      <strong>Cómo funciona.</strong> Aquí preparas un video cuadrado con tu sonido. El último paso, convertirlo en sticker, se hace
+      <strong>dentro de WhatsApp</strong> (Crear sticker → tu video → audio original). Ninguna web puede crearlo por ti, y la función todavía está llegando a las cuentas poco a poco.
+    </div>
+    <p class="muted center">Tu video se procesa en tu dispositivo. Si alguna vez hiciera falta un servidor, te pediremos permiso antes.</p>
+  </section>
+
+  <section id="view-loading" class="view center" hidden>
+    <div class="spinner" aria-hidden="true"></div>
+    <p id="loading-text" role="status">Preparando video...</p>
+    <button id="loading-cancel" class="btn" type="button">Cancelar</button>
+  </section>
+
+  <section id="view-editor" class="view editor" hidden>
+    <div class="stage">
+      <div class="canvas-wrap">
+        <canvas id="preview" width="512" height="512" tabindex="0" aria-label="Vista previa. Arrastra o usa las flechas para encuadrar; usa más y menos para el zoom."></canvas>
+      </div>
+      <video id="source" class="source" muted playsinline></video>
+      <div class="player">
+        <button id="play" class="btn primary" type="button">▶ Reproducir</button>
+        <output id="clock">0.0 s</output>
+        <label class="switch"><input id="loop" type="checkbox" checked> Repetir</label>
+      </div>
+      <p class="muted center">Arrastra para encuadrar · pellizca o usa la rueda para acercar. WhatsApp puede redondear las esquinas.</p>
+    </div>
+
+    <div class="panel">
+      <div class="card file">
+        <div><strong id="file-name"></strong><span id="file-meta" class="muted"></span></div>
+        <div class="row">
+          <button id="change" class="btn" type="button">Cambiar</button>
+          <button id="remove" class="btn danger" type="button">Eliminar</button>
+        </div>
+      </div>
+
+      <fieldset class="card">
+        <legend>Recorte</legend>
+        <div id="trimmer" class="trimmer">
+          <div class="thumbs"></div>
+          <div class="shade left"></div><div class="shade right"></div>
+          <div class="window"></div>
+          <div class="handle start" role="slider" tabindex="0" aria-label="Inicio del recorte"></div>
+          <div class="handle end" role="slider" tabindex="0" aria-label="Final del recorte"></div>
+        </div>
+        <p class="range-text"><span id="t-start"></span><strong id="t-length"></strong><span id="t-end"></span></p>
+        <div class="row wrap" id="nudges" aria-label="Mover el recorte">
+          <button class="btn chip" type="button" data-nudge="-1">−1 s</button>
+          <button class="btn chip" type="button" data-nudge="-0.1">−0.1 s</button>
+          <button class="btn chip" type="button" data-nudge="0.1">+0.1 s</button>
+          <button class="btn chip" type="button" data-nudge="1">+1 s</button>
+        </div>
+        <p class="label">Duración</p>
+        <div class="row wrap" id="durations">
+          <button class="btn chip" type="button" data-duration="2">2 s</button>
+          <button class="btn chip" type="button" data-duration="3">3 s</button>
+          <button class="btn chip" type="button" data-duration="4">4 s</button>
+          <button class="btn chip" type="button" data-duration="5">5 s</button>
+        </div>
+        <p class="muted">Máximo 5 segundos: es el límite que se ha reportado en WhatsApp para stickers con el audio de un video. Si tu cuenta recorta a 4 s, elige 4 s.</p>
+      </fieldset>
+
+      <fieldset class="card">
+        <legend>Encuadre</legend>
+        <div class="segmented" id="fit">
+          <label><input type="radio" name="fit" value="cover" checked><span>Recortar y rellenar</span></label>
+          <label><input type="radio" name="fit" value="contain"><span>Video completo</span></label>
+        </div>
+        <label class="slider">Tamaño / zoom <output id="zoom-out">100 %</output>
+          <input id="zoom" type="range" min="0.5" max="4" step="0.01" value="1"></label>
+        <p class="label">Fondo</p>
+        <div class="segmented" id="background">
+          <label><input type="radio" name="background" value="black" checked><span>Negro</span></label>
+          <label><input type="radio" name="background" value="white"><span>Blanco</span></label>
+          <label><input type="radio" name="background" value="blur"><span>Difuminado</span></label>
+        </div>
+        <button id="reset-view" class="btn" type="button">Restablecer encuadre</button>
+      </fieldset>
+
+      <fieldset class="card">
+        <legend>Sonido</legend>
+        <div class="segmented" id="audio-mode">
+          <label><input type="radio" name="audio" value="original" checked><span>Original</span></label>
+          <label><input type="radio" name="audio" value="file"><span>Otro audio</span></label>
+          <label><input type="radio" name="audio" value="none"><span>Silencio</span></label>
+        </div>
+        <p id="audio-status" class="muted" role="status"></p>
+        <div id="audio-file-box" hidden>
+          <button id="pick-audio" class="btn" type="button">Elegir archivo de audio</button>
+          <label class="slider">Empezar el audio en <output id="audio-start-out">0.0 s</output>
+            <input id="audio-start" type="range" min="0" max="0" step="0.1" value="0"></label>
+        </div>
+        <label class="slider" id="volume-box">Volumen <output id="volume-out">100 %</output>
+          <input id="volume" type="range" min="0" max="2" step="0.05" value="1"></label>
+      </fieldset>
+
+      <div class="createbar">
+        <p id="summary" class="muted"></p>
+        <button id="create" class="btn primary big" type="button">Crear sticker</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-processing" class="view center" hidden>
+    <div class="wave busy" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    <h2 id="progress-text" role="status">Preparando video...</h2>
+    <progress id="progress" max="1" value="0"></progress>
+    <p id="progress-percent" class="muted">0 %</p>
+    <p class="muted">Mantén esta pestaña abierta y la pantalla encendida.</p>
+    <button id="cancel" class="btn" type="button">Cancelar</button>
+  </section>
+
+  <section id="view-result" class="view result" hidden>
+    <div class="stage">
+      <h2 id="result-title" tabindex="-1">Archivo para tu sticker creado correctamente.</h2>
+      <p class="muted">Sticker listo para el último paso en WhatsApp. Toca reproducir para comprobar imagen y sonido.</p>
+      <div class="canvas-wrap"><video id="output" controls loop playsinline></video></div>
+    </div>
+    <div class="panel">
+      <dl class="card facts">
+        <div><dt>Duración</dt><dd id="r-duration"></dd></div>
+        <div><dt>Tamaño</dt><dd id="r-size"></dd></div>
+        <div><dt>Formato</dt><dd id="r-format"></dd></div>
+        <div><dt>Compatibilidad</dt><dd id="r-status"></dd></div>
+      </dl>
+      <details class="card"><summary>Ver comprobaciones</summary><ul id="r-checks" class="checks"></ul></details>
+      <button id="share" class="btn primary big" type="button">Compartir en WhatsApp</button>
+      <button id="download" class="btn big" type="button">Descargar sticker</button>
+      <p id="share-note" class="muted" role="status"></p>
+
+      <div class="card">
+        <h3>Último paso: conviértelo en sticker</h3>
+        <div class="segmented" id="platform">
+          <label><input type="radio" name="platform" value="android"><span>Android</span></label>
+          <label><input type="radio" name="platform" value="ios"><span>iPhone</span></label>
+          <label><input type="radio" name="platform" value="desktop"><span>Computadora</span></label>
+        </div>
+        <ol id="steps"></ol>
+        <p class="muted">El archivo descargado es un video, no un sticker todavía. Si no ves el botón de audio en el editor de stickers, tu cuenta aún no tiene la función: actualiza WhatsApp y espera.</p>
+      </div>
+
+      <details class="card">
+        <summary>Archivos avanzados (opcional)</summary>
+        <p class="muted">Un WebP animado (sticker <strong>sin</strong> sonido según los requisitos oficiales) y el audio aparte en Ogg Opus. WhatsApp no los une por ti.</p>
+        <button id="extras" class="btn" type="button">Generar WebP y audio</button>
+        <p id="extras-status" class="muted" role="status"></p>
+        <div id="extras-list" class="row wrap"></div>
+      </details>
+
+      <div class="row">
+        <button id="back" class="btn" type="button">Seguir editando</button>
+        <button id="again" class="btn" type="button">Otro video</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-error" class="view center" hidden>
+    <div class="error-mark" aria-hidden="true">!</div>
+    <h2 id="error-title" tabindex="-1"></h2>
+    <p id="error-hint"></p>
+    <details id="error-details"><summary>Detalle técnico</summary><pre id="error-detail"></pre></details>
+    <div id="error-actions" class="row wrap"></div>
+  </section>
+</main>
+
+<input id="video-input" type="file" accept="video/*,.mp4,.mov,.m4v,.webm,.mkv,.avi,.3gp" hidden>
+<input id="audio-input" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac" hidden>
+
+<dialog id="consent" aria-labelledby="consent-title">
+  <form method="dialog">
+    <h2 id="consent-title">¿Enviar al servidor?</h2>
+    <p id="consent-text"></p>
+    <ul>
+      <li><strong>Qué se envía:</strong> <span id="consent-what"></span></li>
+      <li><strong>Para qué:</strong> convertirlo con FFmpeg y devolvértelo.</li>
+      <li><strong>Cuánto se guarda:</strong> los archivos temporales se borran al terminar la conversión.</li>
+    </ul>
+    <div class="row wrap">
+      <button class="btn" value="no">No enviar</button>
+      <button class="btn primary" value="yes">Acepto, enviar</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" role="alert" hidden></div>
+</body>
+</html>
